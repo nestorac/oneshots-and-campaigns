@@ -1,2 +1,2 @@
 # oneshots-and-campaigns
-Oneshots y campañas para varios sistemas de rol y lores diferentes.
+Missions for various RPG manuals. Primary and secondary missions.
