@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Genera fichas PDF rellenas y un index.html.
+Genera dos versiones de cada ficha:
 
-Mapeo basado en posiciones reales de los campos de la hoja DnD 5e.
-Rellena nombre, raza, clase, nivel, alineamiento y los seis atributos
-con sus modificadores.
+- Estratégica (combate): hoja DnD 5e rellenada → web/pdf/strategic/
+- Narrativa (exploración): PDF con la descripción completa → web/pdf/narrative/
+
+También genera index.html con enlaces a ambas y a la fuente MD.
 
 Uso: python3 generate_sheets.py --all web
 """
@@ -13,6 +14,7 @@ import sys
 import os
 import re
 import shutil
+from pathlib import Path
 
 try:
     from pypdf import PdfReader, PdfWriter
@@ -26,29 +28,35 @@ try:
 except ImportError:
     HAS_PIL = False
 
+try:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image as RLImage
+    from reportlab.lib.units import cm
+    HAS_REPORTLAB = True
+except ImportError:
+    HAS_REPORTLAB = False
+
 SHEET_SOURCE = "tools/sheets/hoja_pj_dnd5e.pdf"
 
-# Campos identificados por posición (y desde arriba del PDF)
 FIELD_MAP = {
-    # Cabecera
-    "name": "text_1weyj",          # y≈757 x=27
-    "race": "text_3urha",          # y≈735 x=26
-    "class": "text_4ukbt",         # y≈736 x=148
-    "alignment": "text_5dsdi",     # y≈714 x=26
-    "level": "text_6mnxb",         # y≈714 x=149
-    # Atributos (cajas grandes izquierda)
-    "str": "text_23pthx",          # y≈636 x=45  (caja grande)
-    "str_mod": "text_24imzb",      # y≈641 x=138
-    "dex": "text_26jkkf",          # y≈564 x=32  (caja grande)
-    "dex_mod": "text_27qbxl",      # y≈555 x=66
-    "con": "text_28awod",          # y≈445 x=32  (caja grande)
-    "con_mod": "text_29mwcm",      # y≈437 x=66
-    "int": "text_31dott",          # y≈299 x=32  (caja grande)
-    "int_mod": "text_30nien",      # y≈291 x=64
-    "wis": "text_34avru",          # y≈293 x=138
-    "wis_mod": "text_35vpzz",      # y≈284 x=173
-    "cha": "text_32sjya",          # y≈467 x=138
-    "cha_mod": "text_33kngx",      # y≈457 x=171
+    "name": "text_1weyj",
+    "race": "text_3urha",
+    "class": "text_4ukbt",
+    "alignment": "text_5dsdi",
+    "level": "text_6mnxb",
+    "str": "text_23pthx",
+    "str_mod": "text_24imzb",
+    "dex": "text_26jkkf",
+    "dex_mod": "text_27qbxl",
+    "con": "text_28awod",
+    "con_mod": "text_29mwcm",
+    "int": "text_31dott",
+    "int_mod": "text_30nien",
+    "wis": "text_34avru",
+    "wis_mod": "text_35vpzz",
+    "cha": "text_32sjya",
+    "cha_mod": "text_33kngx",
 }
 
 
@@ -74,7 +82,6 @@ def extract_stats(md_content: str) -> dict:
     if m:
         stats["ac"] = m.group(1).strip()
 
-    # Tabla de atributos
     m = re.search(
         r'\|\s*Fuerza\s*\|.*?\n\|[-| ]+\n\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|',
         md_content, re.DOTALL
@@ -133,9 +140,11 @@ def load_characters(list_file: str):
             slug = slugify(nombre)
             summary = extract_summary(fuente, nombre)
             stats = {}
+            md_content = ""
             if os.path.isfile(fuente):
                 with open(fuente, 'r', encoding='utf-8') as mf:
-                    stats = extract_stats(mf.read())
+                    md_content = mf.read()
+                    stats = extract_stats(md_content)
             characters.append({
                 "aventura": aventura,
                 "nombre": nombre,
@@ -145,6 +154,7 @@ def load_characters(list_file: str):
                 "imagen": imagen,
                 "fuente": fuente,
                 "stats": stats,
+                "md_content": md_content,
             })
     return characters
 
@@ -176,7 +186,7 @@ def copy_source_md(src_path: str, md_dir: str, slug: str) -> str:
         return ""
 
 
-def fill_sheet(character: dict, out_path: str):
+def fill_strategic_sheet(character: dict, out_path: str):
     if not HAS_PYPDF or not os.path.isfile(SHEET_SOURCE):
         if os.path.isfile(SHEET_SOURCE):
             shutil.copy2(SHEET_SOURCE, out_path)
@@ -214,17 +224,71 @@ def fill_sheet(character: dict, out_path: str):
         writer.write(f)
 
 
+def make_narrative_pdf(character: dict, out_path: str):
+    if not HAS_REPORTLAB:
+        with open(out_path.replace(".pdf", ".txt"), "w", encoding="utf-8") as f:
+            f.write(character.get("md_content", "Sin contenido"))
+        return
+
+    doc = SimpleDocTemplate(out_path, pagesize=A4,
+                            rightMargin=1.5*cm, leftMargin=1.5*cm,
+                            topMargin=1.5*cm, bottomMargin=1.5*cm)
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="TitleChar", parent=styles["Title"], fontSize=18, spaceAfter=12))
+    styles.add(ParagraphStyle(name="BodyChar", parent=styles["BodyText"], fontSize=11, leading=14, spaceAfter=8))
+    styles.add(ParagraphStyle(name="MetaChar", parent=styles["Normal"], fontSize=10, textColor="gray", spaceAfter=12))
+
+    story = []
+    story.append(Paragraph(character["nombre"], styles["TitleChar"]))
+    meta = f"{character['aventura']} · {character['tipo']}"
+    stats = character.get("stats", {})
+    if stats.get("class"):
+        meta += f" · {stats['class']}"
+    if stats.get("level"):
+        meta += f" (Nivel {stats['level']})"
+    story.append(Paragraph(meta, styles["MetaChar"]))
+
+    if character.get("portrait_web") and os.path.isfile(os.path.join("web", character["portrait_web"])):
+        try:
+            img_path = os.path.join("web", character["portrait_web"])
+            story.append(RLImage(img_path, width=3.5*cm, height=3.5*cm))
+            story.append(Spacer(1, 0.4*cm))
+        except Exception:
+            pass
+
+    content = character.get("md_content", "")
+    content = re.sub(r'!\[.*?\]\(.*?\)', '', content)
+    for para in content.split('\n\n'):
+        para = para.strip()
+        if not para:
+            continue
+        para = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', para)
+        para = re.sub(r'\*(.*?)\*', r'<i>\1</i>', para)
+        para = para.replace('\n', '<br/>')
+        if para.startswith('#'):
+            story.append(Paragraph(para.lstrip('#').strip(), styles["Heading2"]))
+        else:
+            story.append(Paragraph(para, styles["BodyChar"]))
+
+    doc.build(story)
+
+
 def process_characters(characters, webdir):
-    pdf_dir = os.path.join(webdir, "pdf")
+    strat_dir = os.path.join(webdir, "pdf", "strategic")
+    narr_dir = os.path.join(webdir, "pdf", "narrative")
     portraits_dir = os.path.join(webdir, "portraits")
     md_dir = os.path.join(webdir, "md")
-    os.makedirs(pdf_dir, exist_ok=True)
+    os.makedirs(strat_dir, exist_ok=True)
+    os.makedirs(narr_dir, exist_ok=True)
     os.makedirs(portraits_dir, exist_ok=True)
     os.makedirs(md_dir, exist_ok=True)
 
     for c in characters:
-        pdf_out = os.path.join(pdf_dir, f"{c['slug']}.pdf")
-        fill_sheet(c, pdf_out)
+        strat_out = os.path.join(strat_dir, f"{c['slug']}.pdf")
+        fill_strategic_sheet(c, strat_out)
+
+        narr_out = os.path.join(narr_dir, f"{c['slug']}.pdf")
+        make_narrative_pdf(c, narr_out)
 
         portrait_out = os.path.join(portraits_dir, f"{c['slug']}.jpg")
         if c["imagen"] and make_portrait(c["imagen"], portrait_out):
@@ -233,7 +297,7 @@ def process_characters(characters, webdir):
             c["portrait_web"] = ""
 
         c["md_web"] = copy_source_md(c["fuente"], md_dir, c["slug"])
-        print(f"  {c['nombre']} -> pdf + {'retrato' if c['portrait_web'] else ''} + md")
+        print(f"  {c['nombre']} -> estratégica + narrativa + md")
 
 
 def write_index(characters, webdir):
@@ -256,7 +320,11 @@ def write_index(characters, webdir):
 </head>
 <body>
 <h1>Personajes de Oneshots &amp; Campaigns</h1>
-<p>Fichas listas para jugar. Cada PDF es una hoja de DnD 5e rellenada con nombre, raza, clase, nivel y atributos.</p>
+<p>Cada personaje tiene dos versiones:</p>
+<ul>
+<li><strong>Narrativa</strong> — para exploración y roleo (PDF con descripción completa)</li>
+<li><strong>Estratégica</strong> — para combates serios (hoja DnD 5e rellenada)</li>
+</ul>
 """)
         for c in characters:
             img_html = ""
@@ -275,7 +343,7 @@ def write_index(characters, webdir):
                 if stats.get("ac"):
                     parts.append(f"CA {stats['ac']}")
                 stats_html = f'<div class="stats">{" · ".join(parts)}</div>'
-            md_link = f'<a href="{c["md_web"]}">Ver ficha completa</a>' if c.get("md_web") else ""
+            md_link = f'<a href="{c["md_web"]}">Fuente MD</a>' if c.get("md_web") else ""
             idx.write(f"""
 <div class="card">
   {img_html}
@@ -284,7 +352,8 @@ def write_index(characters, webdir):
   {stats_html}
   <div class="summary">{c["summary"]}</div>
   <div class="links">
-    <a href="pdf/{c["slug"]}.pdf">Hoja PDF</a>
+    <a href="pdf/narrative/{c["slug"]}.pdf">Ficha narrativa</a>
+    <a href="pdf/strategic/{c["slug"]}.pdf">Ficha estratégica</a>
     {md_link}
   </div>
 </div>
