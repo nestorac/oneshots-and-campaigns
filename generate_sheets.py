@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-Genera fichas PDF rellenas (usando la hoja DnD 5e) para cada personaje
+Genera fichas PDF rellenas (usando la hoja DnD 5e) para cada personaje,
+copias pequeñas de los retratos en web/portraits/,
 y un index.html con resumen de todas las fichas y enlaces a los PDF.
 
-Mapeo de campos principales (página 1, basado en posiciones típicas de la hoja oficial):
+Mapeo de campos principales (página 1):
   text_1weyj  → Nombre del personaje
   text_3urha  → Raza / Tipo
   text_4ukbt  → Clase / Vocación / Trasfondo
   text_5dsdi  → Alineamiento / Notas
-  text_6mnxb  → Nivel / Experiencia (si se conoce)
+  text_6mnxb  → Nivel / Experiencia
 
 Uso:
   python3 generate_sheets.py --all web
@@ -26,15 +27,20 @@ try:
 except ImportError:
     HAS_PYPDF = False
 
+try:
+    from PIL import Image
+    HAS_PIL = True
+except ImportError:
+    HAS_PIL = False
+
 SHEET_SOURCE = "tools/sheets/hoja_pj_dnd5e.pdf"
 
-# Mapeo de campos de la hoja DnD → datos del personaje
 FIELD_MAP = {
-    "name": "text_1weyj",          # Nombre del personaje (top-left)
-    "race": "text_3urha",          # Raza / tipo
-    "class": "text_4ukbt",         # Clase / vocación / trasfondo
-    "alignment": "text_5dsdi",     # Alineamiento o notas
-    "level": "text_6mnxb",         # Nivel / experiencia
+    "name": "text_1weyj",
+    "race": "text_3urha",
+    "class": "text_4ukbt",
+    "alignment": "text_5dsdi",
+    "level": "text_6mnxb",
 }
 
 
@@ -103,10 +109,25 @@ def load_characters(list_file: str):
     return characters
 
 
+def make_portrait(src_path: str, dest_path: str, size: int = 160):
+    """Crea un JPG pequeño del retrato."""
+    if not HAS_PIL or not os.path.isfile(src_path):
+        return False
+    try:
+        img = Image.open(src_path)
+        img.thumbnail((size, size), Image.Resampling.LANCZOS)
+        # Convertir a RGB si es necesario (para JPG)
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")
+        img.save(dest_path, "JPEG", quality=85)
+        return True
+    except Exception as e:
+        print(f"  Aviso: no se pudo procesar imagen {src_path}: {e}")
+        return False
+
+
 def fill_sheet(character: dict, out_path: str):
-    """Copia la hoja y rellena los campos básicos."""
     if not HAS_PYPDF or not os.path.isfile(SHEET_SOURCE):
-        # Fallback: copia simple
         if os.path.isfile(SHEET_SOURCE):
             shutil.copy2(SHEET_SOURCE, out_path)
         else:
@@ -118,7 +139,6 @@ def fill_sheet(character: dict, out_path: str):
     writer = PdfWriter()
     writer.append(reader)
 
-    # Datos a rellenar
     values = {
         FIELD_MAP["name"]: character["nombre"],
         FIELD_MAP["race"]: character["tipo"],
@@ -126,19 +146,30 @@ def fill_sheet(character: dict, out_path: str):
         FIELD_MAP["alignment"]: "Ver fuente",
         FIELD_MAP["level"]: "1",
     }
-    # Rellenar en la primera página
     writer.update_page_form_field_values(writer.pages[0], values)
     with open(out_path, "wb") as f:
         writer.write(f)
 
 
-def copy_and_fill_sheets(characters, webdir):
+def process_characters(characters, webdir):
     pdf_dir = os.path.join(webdir, "pdf")
+    portraits_dir = os.path.join(webdir, "portraits")
     os.makedirs(pdf_dir, exist_ok=True)
+    os.makedirs(portraits_dir, exist_ok=True)
+
     for c in characters:
+        # PDF relleno
         pdf_out = os.path.join(pdf_dir, f"{c['slug']}.pdf")
         fill_sheet(c, pdf_out)
-        print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf (rellena)")
+
+        # Retrato pequeño
+        portrait_out = os.path.join(portraits_dir, f"{c['slug']}.jpg")
+        if c["imagen"] and make_portrait(c["imagen"], portrait_out):
+            c["portrait_web"] = f"portraits/{c['slug']}.jpg"
+            print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf + portraits/{c['slug']}.jpg")
+        else:
+            c["portrait_web"] = ""
+            print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf (sin retrato)")
 
 
 def write_index(characters, webdir):
@@ -156,6 +187,7 @@ def write_index(characters, webdir):
 .meta { color: #666; font-size: 0.9rem; }
 .summary { margin: 0.5rem 0; }
 .links a { margin-right: 1rem; }
+.portrait { float: right; max-width: 120px; height: auto; border-radius: 6px; margin-left: 1rem; }
 </style>
 </head>
 <body>
@@ -164,8 +196,8 @@ def write_index(characters, webdir):
 """)
         for c in characters:
             img_html = ""
-            if c["imagen"] and os.path.isfile(c["imagen"]):
-                img_html = f'<img class="portrait" src="../{c["imagen"]}" alt="{c["nombre"]}" style="float:right; max-width:100px;">'
+            if c.get("portrait_web"):
+                img_html = f'<img class="portrait" src="{c["portrait_web"]}" alt="{c["nombre"]}">'
             idx.write(f"""
 <div class="card">
   {img_html}
@@ -195,11 +227,11 @@ def main():
         for lf in ("pj.txt", "pnj.txt"):
             if os.path.isfile(lf):
                 chars.extend(load_characters(lf))
-        copy_and_fill_sheets(chars, webdir)
+        process_characters(chars, webdir)
         write_index(chars, webdir)
     else:
         chars = load_characters(arg)
-        copy_and_fill_sheets(chars, webdir)
+        process_characters(chars, webdir)
         print("(Index no regenerado; usa --all o make sheets)")
 
 
