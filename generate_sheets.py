@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Genera fichas PDF rellenas y un index.html de calidad.
+Genera fichas PDF rellenas y un index.html.
 
-Rellena nombre, raza, clase, nivel y atributos cuando los campos coinciden.
-Los nombres de campo de atributos pueden necesitar ajuste según la hoja.
+Rellena nombre, raza, clase, nivel y atributos usando los campos reales
+identificados por posición en la hoja DnD 5e.
 
 Uso: python3 generate_sheets.py --all web
 """
@@ -27,14 +27,26 @@ except ImportError:
 
 SHEET_SOURCE = "tools/sheets/hoja_pj_dnd5e.pdf"
 
-# Campos confirmados (nombre, raza, clase, nivel)
-# Los de atributos son aproximados y pueden requerir ajuste
+# Campos confirmados por posición (y desde arriba)
 FIELD_MAP = {
-    "name": "text_1weyj",
-    "race": "text_3urha",
-    "class": "text_4ukbt",
-    "alignment": "text_5dsdi",
-    "level": "text_6mnxb",
+    "name": "text_1weyj",          # y≈757
+    "race": "text_3urha",          # y≈735
+    "class": "text_4ukbt",         # y≈736
+    "alignment": "text_5dsdi",     # y≈714
+    "level": "text_6mnxb",         # y≈714
+    # Atributos (zona izquierda media)
+    "str": "text_23pthx",
+    "str_mod": "text_24imzb",
+    "dex": "text_26jkkf",
+    "dex_mod": "text_25bfax",
+    "con": "text_27qbxl",
+    "con_mod": "text_78mpyx",
+    "int": "text_79atqo",
+    "int_mod": "text_80zdys",
+    "wis": "text_81ojxd",
+    "wis_mod": "text_82eypu",
+    "cha": "text_83rcnd",
+    "cha_mod": "text_84ojgh",
 }
 
 
@@ -180,6 +192,16 @@ def fill_sheet(character: dict, out_path: str):
         FIELD_MAP["level"]: stats.get("level", "1"),
     }
 
+    for abil in ("str", "dex", "con", "int", "wis", "cha"):
+        data = stats.get(abil)
+        if isinstance(data, dict):
+            score_key = FIELD_MAP.get(abil)
+            mod_key = FIELD_MAP.get(f"{abil}_mod")
+            if score_key and data.get("score"):
+                values[score_key] = data["score"]
+            if mod_key and data.get("mod"):
+                values[mod_key] = data["mod"]
+
     try:
         writer.update_page_form_field_values(writer.pages[0], values)
     except Exception as e:
@@ -231,7 +253,7 @@ def write_index(characters, webdir):
 </head>
 <body>
 <h1>Personajes de Oneshots &amp; Campaigns</h1>
-<p>Fichas listas para jugar. Cada PDF es una hoja de DnD 5e rellenada con nombre, raza, clase y nivel.</p>
+<p>Fichas listas para jugar. Cada PDF es una hoja de DnD 5e rellenada con nombre, raza, clase, nivel y atributos.</p>
 """)
         for c in characters:
             img_html = ""
