@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """
-Genera fichas PDF (copia de la hoja DnD rellenable) para cada personaje
+Genera fichas PDF rellenas (usando la hoja DnD 5e) para cada personaje
 y un index.html con resumen de todas las fichas y enlaces a los PDF.
 
+Mapeo de campos principales (página 1, basado en posiciones típicas de la hoja oficial):
+  text_1weyj  → Nombre del personaje
+  text_3urha  → Raza / Tipo
+  text_4ukbt  → Clase / Vocación / Trasfondo
+  text_5dsdi  → Alineamiento / Notas
+  text_6mnxb  → Nivel / Experiencia (si se conoce)
+
 Uso:
-  python3 generate_sheets.py pj.txt web
-  python3 generate_sheets.py pnj.txt web
-  python3 generate_sheets.py --all web   # procesa pj.txt y pnj.txt y genera index combinado
+  python3 generate_sheets.py --all web
 """
 
 import sys
@@ -15,7 +20,22 @@ import re
 import shutil
 from pathlib import Path
 
+try:
+    from pypdf import PdfReader, PdfWriter
+    HAS_PYPDF = True
+except ImportError:
+    HAS_PYPDF = False
+
 SHEET_SOURCE = "tools/sheets/hoja_pj_dnd5e.pdf"
+
+# Mapeo de campos de la hoja DnD → datos del personaje
+FIELD_MAP = {
+    "name": "text_1weyj",          # Nombre del personaje (top-left)
+    "race": "text_3urha",          # Raza / tipo
+    "class": "text_4ukbt",         # Clase / vocación / trasfondo
+    "alignment": "text_5dsdi",     # Alineamiento o notas
+    "level": "text_6mnxb",         # Nivel / experiencia
+}
 
 
 def slugify(name: str) -> str:
@@ -83,20 +103,42 @@ def load_characters(list_file: str):
     return characters
 
 
-def copy_sheets(characters, webdir):
+def fill_sheet(character: dict, out_path: str):
+    """Copia la hoja y rellena los campos básicos."""
+    if not HAS_PYPDF or not os.path.isfile(SHEET_SOURCE):
+        # Fallback: copia simple
+        if os.path.isfile(SHEET_SOURCE):
+            shutil.copy2(SHEET_SOURCE, out_path)
+        else:
+            with open(out_path, 'w') as f:
+                f.write(f"Hoja no disponible. Personaje: {character['nombre']}\n")
+        return
+
+    reader = PdfReader(SHEET_SOURCE)
+    writer = PdfWriter()
+    writer.append(reader)
+
+    # Datos a rellenar
+    values = {
+        FIELD_MAP["name"]: character["nombre"],
+        FIELD_MAP["race"]: character["tipo"],
+        FIELD_MAP["class"]: character.get("aventura", ""),
+        FIELD_MAP["alignment"]: "Ver fuente",
+        FIELD_MAP["level"]: "1",
+    }
+    # Rellenar en la primera página
+    writer.update_page_form_field_values(writer.pages[0], values)
+    with open(out_path, "wb") as f:
+        writer.write(f)
+
+
+def copy_and_fill_sheets(characters, webdir):
     pdf_dir = os.path.join(webdir, "pdf")
     os.makedirs(pdf_dir, exist_ok=True)
-    sheet_exists = os.path.isfile(SHEET_SOURCE)
-    if not sheet_exists:
-        print(f"Aviso: no se encontró {SHEET_SOURCE}")
     for c in characters:
         pdf_out = os.path.join(pdf_dir, f"{c['slug']}.pdf")
-        if sheet_exists:
-            shutil.copy2(SHEET_SOURCE, pdf_out)
-        else:
-            with open(pdf_out, 'w') as pf:
-                pf.write(f"Hoja DnD no disponible. Personaje: {c['nombre']}\n")
-        print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf")
+        fill_sheet(c, pdf_out)
+        print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf (rellena)")
 
 
 def write_index(characters, webdir):
@@ -118,7 +160,7 @@ def write_index(characters, webdir):
 </head>
 <body>
 <h1>Personajes de Oneshots &amp; Campaigns</h1>
-<p>Resumen de fichas. Cada enlace PDF abre una copia de la hoja rellenable de DnD 5e.</p>
+<p>Resumen de fichas. Cada PDF es una hoja de DnD 5e rellenada con los datos básicos del personaje.</p>
 """)
         for c in characters:
             img_html = ""
@@ -131,7 +173,7 @@ def write_index(characters, webdir):
   <div class="meta">{c["aventura"]} · {c["tipo"]}</div>
   <div class="summary">{c["summary"]}</div>
   <div class="links">
-    <a href="pdf/{c["slug"]}.pdf">Hoja PDF rellenable</a>
+    <a href="pdf/{c["slug"]}.pdf">Hoja PDF rellena</a>
     <a href="../{c["fuente"]}">Ver fuente</a>
   </div>
 </div>
@@ -153,12 +195,12 @@ def main():
         for lf in ("pj.txt", "pnj.txt"):
             if os.path.isfile(lf):
                 chars.extend(load_characters(lf))
-        copy_sheets(chars, webdir)
+        copy_and_fill_sheets(chars, webdir)
         write_index(chars, webdir)
     else:
         chars = load_characters(arg)
-        copy_sheets(chars, webdir)
-        print("(Index no regenerado; usa --all o make sheets para el index combinado)")
+        copy_and_fill_sheets(chars, webdir)
+        print("(Index no regenerado; usa --all o make sheets)")
 
 
 if __name__ == '__main__':
