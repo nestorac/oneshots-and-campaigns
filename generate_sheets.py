@@ -1,28 +1,21 @@
 #!/usr/bin/env python3
 """
-Genera fichas de personajes (HTML con pandoc y PDF básico con reportlab)
-a partir de pj.txt o pnj.txt.
+Genera fichas PDF (copia de la hoja DnD rellenable) para cada personaje
+y un index.html con resumen de todas las fichas y enlaces a los PDF.
 
-Uso: python3 generate_sheets.py pj.txt web
+Uso:
+  python3 generate_sheets.py pj.txt web
+  python3 generate_sheets.py pnj.txt web
+  python3 generate_sheets.py --all web   # procesa pj.txt y pnj.txt y genera index combinado
 """
 
 import sys
 import os
 import re
-import subprocess
-import tempfile
+import shutil
 from pathlib import Path
 
-try:
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image, PageBreak
-    from reportlab.lib.units import cm
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-    HAS_REPORTLAB = True
-except ImportError:
-    HAS_REPORTLAB = False
+SHEET_SOURCE = "tools/sheets/hoja_pj_dnd5e.pdf"
 
 
 def slugify(name: str) -> str:
@@ -32,13 +25,11 @@ def slugify(name: str) -> str:
     return s[:80]
 
 
-def extract_section(source_path: str, character_name: str) -> str:
-    """Extrae la sección del Markdown que corresponde al personaje."""
+def extract_summary(source_path: str, character_name: str, max_chars: int = 350) -> str:
     if not os.path.isfile(source_path):
-        return f"# {character_name}\n\nFuente no encontrada: {source_path}\n"
+        return "Fuente no encontrada."
     with open(source_path, 'r', encoding='utf-8') as f:
         content = f.read()
-    # Buscar heading que contenga el nombre
     lines = content.splitlines()
     start = None
     level = None
@@ -49,80 +40,25 @@ def extract_section(source_path: str, character_name: str) -> str:
             level = len(line) - len(line.lstrip('#'))
             break
     if start is None:
-        # Si no hay sección, devolver todo el archivo
-        return content
-    # Extraer hasta el siguiente heading del mismo nivel o superior
-    end = len(lines)
-    for j in range(start + 1, len(lines)):
-        if lines[j].startswith('#'):
-            this_level = len(lines[j]) - len(lines[j].lstrip('#'))
-            if this_level <= level:
-                end = j
-                break
-    return '\n'.join(lines[start:end])
+        text = content[:max_chars]
+    else:
+        end = len(lines)
+        for j in range(start + 1, len(lines)):
+            if lines[j].startswith('#'):
+                this_level = len(lines[j]) - len(lines[j].lstrip('#'))
+                if this_level <= level:
+                    end = j
+                    break
+        text = '\n'.join(lines[start:end])
+    text = re.sub(r'[#*_`]', '', text)
+    text = re.sub(r'\n+', ' ', text).strip()
+    if len(text) > max_chars:
+        text = text[:max_chars].rsplit(' ', 1)[0] + "…"
+    return text or "Sin descripción disponible."
 
 
-def generate_html(md_content: str, out_path: str, title: str, image_path: str = ""):
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    # Prepend image if exists
-    full_md = md_content
-    if image_path and os.path.isfile(image_path):
-        full_md = f"![{title}]({image_path})\n\n" + full_md
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False, encoding='utf-8') as tmp:
-        tmp.write(full_md)
-        tmp_path = tmp.name
-    try:
-        subprocess.run(
-            ['pandoc', tmp_path, '-o', out_path,
-             '--standalone', '--metadata', f'title={title}',
-             '--css', '../style.css',
-             '-V', 'lang=es'],
-            check=True, capture_output=True
-        )
-    except subprocess.CalledProcessError as e:
-        # Fallback simple HTML
-        with open(out_path, 'w', encoding='utf-8') as f:
-            f.write(f"<html><head><title>{title}</title><link rel='stylesheet' href='../style.css'></head><body>")
-            f.write(f"<h1>{title}</h1><pre>{md_content}</pre></body></html>")
-    finally:
-        os.unlink(tmp_path)
-
-
-def generate_pdf(md_content: str, out_path: str, title: str, image_path: str = ""):
-    if not HAS_REPORTLAB:
-        # Crear un placeholder
-        with open(out_path.replace('.pdf', '.txt'), 'w') as f:
-            f.write(f"PDF no generado (falta reportlab o motor). Contenido:\n\n{md_content}")
-        return
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    doc = SimpleDocTemplate(out_path, pagesize=A4,
-                            rightMargin=1.5*cm, leftMargin=1.5*cm,
-                            topMargin=1.5*cm, bottomMargin=1.5*cm)
-    styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name='TitleStyle', parent=styles['Heading1'], fontSize=16, spaceAfter=12))
-    styles.add(ParagraphStyle(name='BodyStyle', parent=styles['Normal'], fontSize=10, leading=13, spaceAfter=6))
-    story = []
-    story.append(Paragraph(title, styles['TitleStyle']))
-    if image_path and os.path.isfile(image_path):
-        try:
-            img = Image(image_path, width=6*cm, height=6*cm)
-            story.append(img)
-            story.append(Spacer(1, 0.5*cm))
-        except Exception:
-            pass
-    # Texto simple (sin markdown completo)
-    text = re.sub(r'[#*_`]', '', md_content)
-    for para in text.split('\n\n'):
-        if para.strip():
-            story.append(Paragraph(para.strip().replace('\n', ' '), styles['BodyStyle']))
-    doc.build(story)
-
-
-def process_list(list_file: str, webdir: str, kind: str):
-    html_dir = os.path.join(webdir, 'html')
-    pdf_dir = os.path.join(webdir, 'pdf')
-    os.makedirs(html_dir, exist_ok=True)
-    os.makedirs(pdf_dir, exist_ok=True)
+def load_characters(list_file: str):
+    characters = []
     with open(list_file, 'r', encoding='utf-8') as f:
         for line in f:
             line = line.strip()
@@ -134,18 +70,96 @@ def process_list(list_file: str, webdir: str, kind: str):
             aventura, nombre, tipo, fuente = parts[0], parts[1], parts[2], parts[3]
             imagen = parts[4] if len(parts) > 4 else ""
             slug = slugify(nombre)
-            section = extract_section(fuente, nombre)
-            # HTML
-            html_out = os.path.join(html_dir, f"{slug}.html")
-            generate_html(section, html_out, nombre, imagen)
-            # PDF
-            pdf_out = os.path.join(pdf_dir, f"{slug}.pdf")
-            generate_pdf(section, pdf_out, nombre, imagen)
-            print(f"  {kind}: {nombre} -> html/{slug}.html , pdf/{slug}.pdf")
+            summary = extract_summary(fuente, nombre)
+            characters.append({
+                "aventura": aventura,
+                "nombre": nombre,
+                "tipo": tipo,
+                "slug": slug,
+                "summary": summary,
+                "imagen": imagen,
+                "fuente": fuente,
+            })
+    return characters
+
+
+def copy_sheets(characters, webdir):
+    pdf_dir = os.path.join(webdir, "pdf")
+    os.makedirs(pdf_dir, exist_ok=True)
+    sheet_exists = os.path.isfile(SHEET_SOURCE)
+    if not sheet_exists:
+        print(f"Aviso: no se encontró {SHEET_SOURCE}")
+    for c in characters:
+        pdf_out = os.path.join(pdf_dir, f"{c['slug']}.pdf")
+        if sheet_exists:
+            shutil.copy2(SHEET_SOURCE, pdf_out)
+        else:
+            with open(pdf_out, 'w') as pf:
+                pf.write(f"Hoja DnD no disponible. Personaje: {c['nombre']}\n")
+        print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf")
+
+
+def write_index(characters, webdir):
+    index_path = os.path.join(webdir, "index.html")
+    with open(index_path, 'w', encoding='utf-8') as idx:
+        idx.write("""<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Oneshots &amp; Campaigns — Personajes</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; background: #faf8fc; overflow: auto; }
+.card h2 { margin-top: 0; }
+.meta { color: #666; font-size: 0.9rem; }
+.summary { margin: 0.5rem 0; }
+.links a { margin-right: 1rem; }
+</style>
+</head>
+<body>
+<h1>Personajes de Oneshots &amp; Campaigns</h1>
+<p>Resumen de fichas. Cada enlace PDF abre una copia de la hoja rellenable de DnD 5e.</p>
+""")
+        for c in characters:
+            img_html = ""
+            if c["imagen"] and os.path.isfile(c["imagen"]):
+                img_html = f'<img class="portrait" src="../{c["imagen"]}" alt="{c["nombre"]}" style="float:right; max-width:100px;">'
+            idx.write(f"""
+<div class="card">
+  {img_html}
+  <h2>{c["nombre"]}</h2>
+  <div class="meta">{c["aventura"]} · {c["tipo"]}</div>
+  <div class="summary">{c["summary"]}</div>
+  <div class="links">
+    <a href="pdf/{c["slug"]}.pdf">Hoja PDF rellenable</a>
+    <a href="../{c["fuente"]}">Ver fuente</a>
+  </div>
+</div>
+""")
+        idx.write("</body></html>\n")
+    print(f"Index generado: {index_path}")
+
+
+def main():
+    if len(sys.argv) < 3:
+        print("Uso: generate_sheets.py <pj.txt|pnj.txt|--all> <webdir>")
+        sys.exit(1)
+    arg = sys.argv[1]
+    webdir = sys.argv[2]
+    os.makedirs(webdir, exist_ok=True)
+
+    if arg == "--all":
+        chars = []
+        for lf in ("pj.txt", "pnj.txt"):
+            if os.path.isfile(lf):
+                chars.extend(load_characters(lf))
+        copy_sheets(chars, webdir)
+        write_index(chars, webdir)
+    else:
+        chars = load_characters(arg)
+        copy_sheets(chars, webdir)
+        print("(Index no regenerado; usa --all o make sheets para el index combinado)")
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 3:
-        print("Uso: generate_sheets.py <pj.txt|pnj.txt> <webdir>")
-        sys.exit(1)
-    process_list(sys.argv[1], sys.argv[2], os.path.basename(sys.argv[1]))
+    main()
