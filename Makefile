@@ -4,11 +4,12 @@
 #   make pj       → copia la hoja DnD rellenable para cada PJ
 #   make pnj      → copia la hoja DnD rellenable para cada PNJ
 #   make sheets   → genera todas las fichas PDF + index.html
-#   make serve    → sirve el sitio
+#   make serve    → sirve el sitio (solo regenera si hace falta)
 
 .PHONY: all pj pnj sheets clean serve
 
 WEBDIR = web
+STAMP = $(WEBDIR)/.sheets.stamp
 
 all: sheets $(WEBDIR)/style.css
 
@@ -20,6 +21,14 @@ $(WEBDIR)/style.css:
 	@echo "a { color: #7d4fa0; }" >> $(WEBDIR)/style.css
 	@echo "img.portrait { max-width: 120px; height: auto; border-radius: 4px; }" >> $(WEBDIR)/style.css
 
+# Stamp file: only regenerates when sources change
+$(STAMP): generate_sheets.py pj.txt pnj.txt
+	@mkdir -p $(WEBDIR)/pdf
+	python3 generate_sheets.py --all $(WEBDIR)
+	@touch $(STAMP)
+
+sheets: $(STAMP)
+
 pj: generate_sheets.py pj.txt
 	@mkdir -p $(WEBDIR)/pdf
 	python3 generate_sheets.py pj.txt $(WEBDIR)
@@ -28,13 +37,9 @@ pnj: generate_sheets.py pnj.txt
 	@mkdir -p $(WEBDIR)/pdf
 	python3 generate_sheets.py pnj.txt $(WEBDIR)
 
-sheets: generate_sheets.py pj.txt pnj.txt
-	@mkdir -p $(WEBDIR)/pdf
-	python3 generate_sheets.py --all $(WEBDIR)
-
 clean:
-	rm -f $(WEBDIR)/index.html $(WEBDIR)/style.css
-	rm -rf $(WEBDIR)/pdf
+	rm -f $(WEBDIR)/index.html $(WEBDIR)/style.css $(STAMP)
+	rm -rf $(WEBDIR)/pdf $(WEBDIR)/portraits $(WEBDIR)/md
 
 serve: all
 	@echo "Sirviendo web/ en http://localhost:8000"
