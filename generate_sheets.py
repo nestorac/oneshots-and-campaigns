@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """
-Genera dos versiones de cada ficha:
+Genera dos PDF por cada personaje a partir de un único MD:
 
-- Estratégica (combate): hoja DnD 5e rellenada → web/pdf/strategic/
-- Narrativa (exploración): PDF con la descripción completa → web/pdf/narrative/
-
-También genera index.html con enlaces a ambas y a la fuente MD.
+- Narrativa: solo el contenido bajo ## Narrativa (exploración / roleo)
+- Estratégica: hoja DnD 5e rellenada con los datos bajo ## Estratégica
 
 Uso: python3 generate_sheets.py --all web
 """
@@ -14,7 +12,6 @@ import sys
 import os
 import re
 import shutil
-from pathlib import Path
 
 try:
     from pypdf import PdfReader, PdfWriter
@@ -67,24 +64,42 @@ def slugify(name: str) -> str:
     return s[:80]
 
 
-def extract_stats(md_content: str) -> dict:
+def split_md(md_content: str) -> tuple[str, str]:
+    """Separa el MD en parte narrativa y parte estratégica."""
+    narrative = []
+    strategic = []
+    current = narrative  # por defecto todo es narrativo si no hay secciones
+
+    for line in md_content.splitlines():
+        if re.match(r'^##\s+Narrativa', line, re.I):
+            current = narrative
+            continue
+        if re.match(r'^##\s+Estrat[eé]gica', line, re.I):
+            current = strategic
+            continue
+        current.append(line)
+
+    return '\n'.join(narrative).strip(), '\n'.join(strategic).strip()
+
+
+def extract_stats(strategic_content: str) -> dict:
     stats = {}
-    m = re.search(r'\*\*Clase:\*\*\s*([^*\n]+)', md_content)
+    m = re.search(r'\*\*Clase:\*\*\s*([^*\n]+)', strategic_content)
     if m:
         stats["class"] = m.group(1).strip()
-    m = re.search(r'\*\*Nivel:\*\*\s*(\d+)', md_content)
+    m = re.search(r'\*\*Nivel:\*\*\s*(\d+)', strategic_content)
     if m:
         stats["level"] = m.group(1)
-    m = re.search(r'\*\*Puntos de golpe:\*\*\s*([^*\n]+)', md_content)
+    m = re.search(r'\*\*Puntos de golpe:\*\*\s*([^*\n]+)', strategic_content)
     if m:
         stats["hp"] = m.group(1).strip()
-    m = re.search(r'\*\*Clase de armadura:\*\*\s*([^*\n]+)', md_content)
+    m = re.search(r'\*\*Clase de armadura:\*\*\s*([^*\n]+)', strategic_content)
     if m:
         stats["ac"] = m.group(1).strip()
 
     m = re.search(
         r'\|\s*Fuerza\s*\|.*?\n\|[-| ]+\n\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|',
-        md_content, re.DOTALL
+        strategic_content, re.DOTALL
     )
     if m:
         def parse_score(cell):
@@ -104,20 +119,16 @@ def extract_stats(md_content: str) -> dict:
     return stats
 
 
-def extract_summary(source_path: str, character_name: str, max_chars: int = 420) -> str:
-    if not os.path.isfile(source_path):
-        return "Descripción no disponible."
-    with open(source_path, 'r', encoding='utf-8') as f:
-        content = f.read()
-    char_m = re.search(r'\*\*Carácter:\*\*\s*([^*\n]+)', content)
-    lazo_m = re.search(r'\*\*Lazo con la aventura:\*\*\s*([^*\n]+)', content)
+def extract_summary(narrative_content: str, max_chars: int = 420) -> str:
+    char_m = re.search(r'\*\*Carácter:\*\*\s*([^*\n]+)', narrative_content)
+    lazo_m = re.search(r'\*\*Lazo con la aventura:\*\*\s*([^*\n]+)', narrative_content)
     if char_m and lazo_m:
         summary = f"{char_m.group(1).strip()} {lazo_m.group(1).strip()}"
     elif char_m:
         summary = char_m.group(1).strip()
     else:
-        paragraphs = [p.strip() for p in content.split('\n\n') if len(p.strip()) > 40 and not p.strip().startswith('#')]
-        summary = paragraphs[0] if paragraphs else content[:max_chars]
+        paragraphs = [p.strip() for p in narrative_content.split('\n\n') if len(p.strip()) > 40 and not p.strip().startswith('#')]
+        summary = paragraphs[0] if paragraphs else narrative_content[:max_chars]
     summary = re.sub(r'[#*_`]', '', summary)
     summary = re.sub(r'\s+', ' ', summary).strip()
     if len(summary) > max_chars:
@@ -138,13 +149,16 @@ def load_characters(list_file: str):
             aventura, nombre, tipo, fuente = parts[0], parts[1], parts[2], parts[3]
             imagen = parts[4] if len(parts) > 4 else ""
             slug = slugify(nombre)
-            summary = extract_summary(fuente, nombre)
-            stats = {}
+
             md_content = ""
             if os.path.isfile(fuente):
                 with open(fuente, 'r', encoding='utf-8') as mf:
                     md_content = mf.read()
-                    stats = extract_stats(md_content)
+
+            narrative, strategic = split_md(md_content)
+            stats = extract_stats(strategic or md_content)
+            summary = extract_summary(narrative or md_content)
+
             characters.append({
                 "aventura": aventura,
                 "nombre": nombre,
@@ -154,7 +168,8 @@ def load_characters(list_file: str):
                 "imagen": imagen,
                 "fuente": fuente,
                 "stats": stats,
-                "md_content": md_content,
+                "narrative": narrative or md_content,
+                "strategic": strategic,
             })
     return characters
 
@@ -227,7 +242,7 @@ def fill_strategic_sheet(character: dict, out_path: str):
 def make_narrative_pdf(character: dict, out_path: str):
     if not HAS_REPORTLAB:
         with open(out_path.replace(".pdf", ".txt"), "w", encoding="utf-8") as f:
-            f.write(character.get("md_content", "Sin contenido"))
+            f.write(character.get("narrative", "Sin contenido narrativo"))
         return
 
     doc = SimpleDocTemplate(out_path, pagesize=A4,
@@ -256,7 +271,7 @@ def make_narrative_pdf(character: dict, out_path: str):
         except Exception:
             pass
 
-    content = character.get("md_content", "")
+    content = character.get("narrative", "")
     content = re.sub(r'!\[.*?\]\(.*?\)', '', content)
     for para in content.split('\n\n'):
         para = para.strip()
@@ -297,7 +312,7 @@ def process_characters(characters, webdir):
             c["portrait_web"] = ""
 
         c["md_web"] = copy_source_md(c["fuente"], md_dir, c["slug"])
-        print(f"  {c['nombre']} -> estratégica + narrativa + md")
+        print(f"  {c['nombre']} -> estratégica + narrativa")
 
 
 def write_index(characters, webdir):
@@ -320,10 +335,10 @@ def write_index(characters, webdir):
 </head>
 <body>
 <h1>Personajes de Oneshots &amp; Campaigns</h1>
-<p>Cada personaje tiene dos versiones:</p>
+<p>Cada personaje tiene dos versiones generadas desde el mismo Markdown:</p>
 <ul>
-<li><strong>Narrativa</strong> — para exploración y roleo (PDF con descripción completa)</li>
-<li><strong>Estratégica</strong> — para combates serios (hoja DnD 5e rellenada)</li>
+<li><strong>Narrativa</strong> — solo la descripción (exploración y roleo)</li>
+<li><strong>Estratégica</strong> — hoja DnD 5e rellenada (combates serios)</li>
 </ul>
 """)
         for c in characters:
