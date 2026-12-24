@@ -2,8 +2,9 @@
 """
 Genera fichas PDF rellenas y un index.html.
 
-Rellena nombre, raza, clase, nivel y atributos usando los campos reales
-identificados por posición en la hoja DnD 5e.
+Mapeo basado en posiciones reales de los campos de la hoja DnD 5e.
+Rellena nombre, raza, clase, nivel, alineamiento y los seis atributos
+con sus modificadores.
 
 Uso: python3 generate_sheets.py --all web
 """
@@ -27,26 +28,27 @@ except ImportError:
 
 SHEET_SOURCE = "tools/sheets/hoja_pj_dnd5e.pdf"
 
-# Campos confirmados por posición (y desde arriba)
+# Campos identificados por posición (y desde arriba del PDF)
 FIELD_MAP = {
-    "name": "text_1weyj",          # y≈757
-    "race": "text_3urha",          # y≈735
-    "class": "text_4ukbt",         # y≈736
-    "alignment": "text_5dsdi",     # y≈714
-    "level": "text_6mnxb",         # y≈714
-    # Atributos (zona izquierda media)
-    "str": "text_23pthx",
-    "str_mod": "text_24imzb",
-    "dex": "text_26jkkf",
-    "dex_mod": "text_25bfax",
-    "con": "text_27qbxl",
-    "con_mod": "text_78mpyx",
-    "int": "text_79atqo",
-    "int_mod": "text_80zdys",
-    "wis": "text_81ojxd",
-    "wis_mod": "text_82eypu",
-    "cha": "text_83rcnd",
-    "cha_mod": "text_84ojgh",
+    # Cabecera
+    "name": "text_1weyj",          # y≈757 x=27
+    "race": "text_3urha",          # y≈735 x=26
+    "class": "text_4ukbt",         # y≈736 x=148
+    "alignment": "text_5dsdi",     # y≈714 x=26
+    "level": "text_6mnxb",         # y≈714 x=149
+    # Atributos (cajas grandes izquierda)
+    "str": "text_23pthx",          # y≈636 x=45  (caja grande)
+    "str_mod": "text_24imzb",      # y≈641 x=138
+    "dex": "text_26jkkf",          # y≈564 x=32  (caja grande)
+    "dex_mod": "text_27qbxl",      # y≈555 x=66
+    "con": "text_28awod",          # y≈445 x=32  (caja grande)
+    "con_mod": "text_29mwcm",      # y≈437 x=66
+    "int": "text_31dott",          # y≈299 x=32  (caja grande)
+    "int_mod": "text_30nien",      # y≈291 x=64
+    "wis": "text_34avru",          # y≈293 x=138
+    "wis_mod": "text_35vpzz",      # y≈284 x=173
+    "cha": "text_32sjya",          # y≈467 x=138
+    "cha_mod": "text_33kngx",      # y≈457 x=171
 }
 
 
@@ -72,6 +74,7 @@ def extract_stats(md_content: str) -> dict:
     if m:
         stats["ac"] = m.group(1).strip()
 
+    # Tabla de atributos
     m = re.search(
         r'\|\s*Fuerza\s*\|.*?\n\|[-| ]+\n\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|',
         md_content, re.DOTALL
