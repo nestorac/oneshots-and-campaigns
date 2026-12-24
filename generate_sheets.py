@@ -2,10 +2,8 @@
 """
 Genera fichas PDF rellenas y un index.html de calidad.
 
-- Extrae estadísticas de los MD (atributos, PG, CA, clase…) cuando existen.
-- Rellena los campos básicos de la hoja DnD.
-- Genera resúmenes de mayor calidad para el index.
-- Copia retratos y MD a web/.
+Rellena nombre, raza, clase, nivel y atributos cuando los campos coinciden.
+Los nombres de campo de atributos pueden necesitar ajuste según la hoja.
 
 Uso: python3 generate_sheets.py --all web
 """
@@ -14,7 +12,6 @@ import sys
 import os
 import re
 import shutil
-from pathlib import Path
 
 try:
     from pypdf import PdfReader, PdfWriter
@@ -30,6 +27,8 @@ except ImportError:
 
 SHEET_SOURCE = "tools/sheets/hoja_pj_dnd5e.pdf"
 
+# Campos confirmados (nombre, raza, clase, nivel)
+# Los de atributos son aproximados y pueden requerir ajuste
 FIELD_MAP = {
     "name": "text_1weyj",
     "race": "text_3urha",
@@ -47,41 +46,47 @@ def slugify(name: str) -> str:
 
 
 def extract_stats(md_content: str) -> dict:
-    """Extrae estadísticas básicas del Markdown si están presentes."""
     stats = {}
-    # Clase y nivel
     m = re.search(r'\*\*Clase:\*\*\s*([^*\n]+)', md_content)
     if m:
         stats["class"] = m.group(1).strip()
     m = re.search(r'\*\*Nivel:\*\*\s*(\d+)', md_content)
     if m:
         stats["level"] = m.group(1)
-    # PG y CA
     m = re.search(r'\*\*Puntos de golpe:\*\*\s*([^*\n]+)', md_content)
     if m:
         stats["hp"] = m.group(1).strip()
     m = re.search(r'\*\*Clase de armadura:\*\*\s*([^*\n]+)', md_content)
     if m:
         stats["ac"] = m.group(1).strip()
-    # Atributos (primera tabla)
-    m = re.search(r'\|\s*Fuerza\s*\|.*?\n\|[-| ]+\n\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|', md_content, re.DOTALL)
+
+    m = re.search(
+        r'\|\s*Fuerza\s*\|.*?\n\|[-| ]+\n\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|',
+        md_content, re.DOTALL
+    )
     if m:
-        stats["str"] = m.group(1).strip()
-        stats["dex"] = m.group(2).strip()
-        stats["con"] = m.group(3).strip()
-        stats["int"] = m.group(4).strip()
-        stats["wis"] = m.group(5).strip()
-        stats["cha"] = m.group(6).strip()
+        def parse_score(cell):
+            cell = cell.strip()
+            score_m = re.match(r'(\d+)', cell)
+            mod_m = re.search(r'\(([+-]\d+)\)', cell)
+            return {
+                "score": score_m.group(1) if score_m else "",
+                "mod": mod_m.group(1) if mod_m else ""
+            }
+        stats["str"] = parse_score(m.group(1))
+        stats["dex"] = parse_score(m.group(2))
+        stats["con"] = parse_score(m.group(3))
+        stats["int"] = parse_score(m.group(4))
+        stats["wis"] = parse_score(m.group(5))
+        stats["cha"] = parse_score(m.group(6))
     return stats
 
 
 def extract_summary(source_path: str, character_name: str, max_chars: int = 420) -> str:
-    """Genera un resumen de mayor calidad."""
     if not os.path.isfile(source_path):
         return "Descripción no disponible."
     with open(source_path, 'r', encoding='utf-8') as f:
         content = f.read()
-    # Preferir el párrafo de carácter o lazo
     char_m = re.search(r'\*\*Carácter:\*\*\s*([^*\n]+)', content)
     lazo_m = re.search(r'\*\*Lazo con la aventura:\*\*\s*([^*\n]+)', content)
     if char_m and lazo_m:
@@ -89,7 +94,6 @@ def extract_summary(source_path: str, character_name: str, max_chars: int = 420)
     elif char_m:
         summary = char_m.group(1).strip()
     else:
-        # Fallback: primer párrafo largo
         paragraphs = [p.strip() for p in content.split('\n\n') if len(p.strip()) > 40 and not p.strip().startswith('#')]
         summary = paragraphs[0] if paragraphs else content[:max_chars]
     summary = re.sub(r'[#*_`]', '', summary)
@@ -171,11 +175,16 @@ def fill_sheet(character: dict, out_path: str):
     values = {
         FIELD_MAP["name"]: character["nombre"],
         FIELD_MAP["race"]: character["tipo"],
-        FIELD_MAP["class"]: stats.get("class", character.get("aventura", "")),
-        FIELD_MAP["alignment"]: stats.get("alignment", "Ver ficha"),
+        FIELD_MAP["class"]: stats.get("class", ""),
+        FIELD_MAP["alignment"]: "Ver ficha",
         FIELD_MAP["level"]: stats.get("level", "1"),
     }
-    writer.update_page_form_field_values(writer.pages[0], values)
+
+    try:
+        writer.update_page_form_field_values(writer.pages[0], values)
+    except Exception as e:
+        print(f"  (aviso al rellenar {character['nombre']}: {e})")
+
     with open(out_path, "wb") as f:
         writer.write(f)
 
@@ -210,7 +219,6 @@ def write_index(characters, webdir):
 <head>
 <meta charset="utf-8">
 <title>Oneshots &amp; Campaigns — Personajes</title>
-<link rel="stylesheet" href="style.css">
 <style>
 .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; background: #faf8fc; overflow: auto; }
 .card h2 { margin-top: 0; }
@@ -223,7 +231,7 @@ def write_index(characters, webdir):
 </head>
 <body>
 <h1>Personajes de Oneshots &amp; Campaigns</h1>
-<p>Fichas listas para jugar. Cada PDF es una hoja de DnD 5e rellenada con los datos del personaje. Las descripciones y estadísticas proceden de las fichas Markdown.</p>
+<p>Fichas listas para jugar. Cada PDF es una hoja de DnD 5e rellenada con nombre, raza, clase y nivel.</p>
 """)
         for c in characters:
             img_html = ""
