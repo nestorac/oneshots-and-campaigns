@@ -2,7 +2,8 @@
 """
 Genera fichas PDF rellenas (usando la hoja DnD 5e) para cada personaje,
 copias pequeñas de los retratos en web/portraits/,
-y un index.html con resumen de todas las fichas y enlaces a los PDF.
+copias de los Markdown de fuente en web/md/,
+y un index.html con resumen de todas las fichas y enlaces locales.
 
 Mapeo de campos principales (página 1):
   text_1weyj  → Nombre del personaje
@@ -110,13 +111,11 @@ def load_characters(list_file: str):
 
 
 def make_portrait(src_path: str, dest_path: str, size: int = 160):
-    """Crea un JPG pequeño del retrato."""
     if not HAS_PIL or not os.path.isfile(src_path):
         return False
     try:
         img = Image.open(src_path)
         img.thumbnail((size, size), Image.Resampling.LANCZOS)
-        # Convertir a RGB si es necesario (para JPG)
         if img.mode in ("RGBA", "P"):
             img = img.convert("RGB")
         img.save(dest_path, "JPEG", quality=85)
@@ -124,6 +123,22 @@ def make_portrait(src_path: str, dest_path: str, size: int = 160):
     except Exception as e:
         print(f"  Aviso: no se pudo procesar imagen {src_path}: {e}")
         return False
+
+
+def copy_source_md(src_path: str, md_dir: str, slug: str) -> str:
+    """Copia el Markdown de fuente a web/md/ y devuelve la ruta relativa web."""
+    if not os.path.isfile(src_path):
+        return ""
+    # Nombre de archivo seguro
+    base = os.path.basename(src_path)
+    dest_name = f"{slug}--{base}"
+    dest_path = os.path.join(md_dir, dest_name)
+    try:
+        shutil.copy2(src_path, dest_path)
+        return f"md/{dest_name}"
+    except Exception as e:
+        print(f"  Aviso: no se pudo copiar {src_path}: {e}")
+        return ""
 
 
 def fill_sheet(character: dict, out_path: str):
@@ -154,8 +169,10 @@ def fill_sheet(character: dict, out_path: str):
 def process_characters(characters, webdir):
     pdf_dir = os.path.join(webdir, "pdf")
     portraits_dir = os.path.join(webdir, "portraits")
+    md_dir = os.path.join(webdir, "md")
     os.makedirs(pdf_dir, exist_ok=True)
     os.makedirs(portraits_dir, exist_ok=True)
+    os.makedirs(md_dir, exist_ok=True)
 
     for c in characters:
         # PDF relleno
@@ -166,10 +183,19 @@ def process_characters(characters, webdir):
         portrait_out = os.path.join(portraits_dir, f"{c['slug']}.jpg")
         if c["imagen"] and make_portrait(c["imagen"], portrait_out):
             c["portrait_web"] = f"portraits/{c['slug']}.jpg"
-            print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf + portraits/{c['slug']}.jpg")
         else:
             c["portrait_web"] = ""
-            print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf (sin retrato)")
+
+        # Copia del Markdown de fuente
+        c["md_web"] = copy_source_md(c["fuente"], md_dir, c["slug"])
+
+        extras = []
+        if c["portrait_web"]:
+            extras.append("retrato")
+        if c["md_web"]:
+            extras.append("md")
+        extra_str = " + ".join(extras) if extras else "solo PDF"
+        print(f"  {c['nombre']} -> pdf/{c['slug']}.pdf ({extra_str})")
 
 
 def write_index(characters, webdir):
@@ -192,12 +218,17 @@ def write_index(characters, webdir):
 </head>
 <body>
 <h1>Personajes de Oneshots &amp; Campaigns</h1>
-<p>Resumen de fichas. Cada PDF es una hoja de DnD 5e rellenada con los datos básicos del personaje.</p>
+<p>Resumen de fichas. Cada PDF es una hoja de DnD 5e rellenada con los datos básicos del personaje. Los Markdown de fuente están copiados en <code>md/</code>.</p>
 """)
         for c in characters:
             img_html = ""
             if c.get("portrait_web"):
                 img_html = f'<img class="portrait" src="{c["portrait_web"]}" alt="{c["nombre"]}">'
+            md_link = ""
+            if c.get("md_web"):
+                md_link = f'<a href="{c["md_web"]}">Ver fuente (MD)</a>'
+            else:
+                md_link = f'<a href="../{c["fuente"]}">Ver fuente</a>'
             idx.write(f"""
 <div class="card">
   {img_html}
@@ -206,7 +237,7 @@ def write_index(characters, webdir):
   <div class="summary">{c["summary"]}</div>
   <div class="links">
     <a href="pdf/{c["slug"]}.pdf">Hoja PDF rellena</a>
-    <a href="../{c["fuente"]}">Ver fuente</a>
+    {md_link}
   </div>
 </div>
 """)
