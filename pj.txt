@@ -3,9 +3,9 @@
 # Separador: |
 # Líneas que empiezan con # se ignoran
 
-ESDLA/04 Archet | Tillo Bolger | Hobbit de la Comarca | ESDLA/04/pj.md | ESDLA/04/pj/tillo_bolger.jpg | ESDLA/04/material_pj.pdf
-ESDLA/04 Archet | Edda Cercado | Mujer de Bree | ESDLA/04/pj.md | ESDLA/04/pj/edda_cercado.jpg | ESDLA/04/material_pj.pdf
-ESDLA/04 Archet | Caranor, hijo de Halmir | Montaraz del Norte | ESDLA/04/pj.md | ESDLA/04/pj/caranor.jpg | ESDLA/04/material_pj.pdf
-ESDLA/04 Archet | Nár del Pico Azul | Enano de las Ered Luin | ESDLA/04/pj.md | ESDLA/04/pj/nar_del_pico_azul.jpg | ESDLA/04/material_pj.pdf
-ESDLA/04 Archet | Faelwen de los Puertos | Elfa de Lindon | ESDLA/04/pj.md | ESDLA/04/pj/faelwen_de_los_puertos.jpg | ESDLA/04/material_pj.pdf
-ESDLA/04 Archet | Osric Thornhedge | Hombre de Archet | ESDLA/04/pj.md | ESDLA/04/pj/osric_thornhedge.jpg | ESDLA/04/material_pj.pdf
+ESDLA/04 Archet | Tillo Bolger | Hobbit de la Comarca | ESDLA/04/pj/tillo_bolger.md | ESDLA/04/pj/tillo_bolger.jpg | ESDLA/04/material_pj.pdf
+ESDLA/04 Archet | Edda Cercado | Mujer de Bree | ESDLA/04/pj/edda_cercado.md | ESDLA/04/pj/edda_cercado.jpg | ESDLA/04/material_pj.pdf
+ESDLA/04 Archet | Caranor, hijo de Halmir | Montaraz del Norte | ESDLA/04/pj/caranor.md | ESDLA/04/pj/caranor.jpg | ESDLA/04/material_pj.pdf
+ESDLA/04 Archet | Nár del Pico Azul | Enano de las Ered Luin | ESDLA/04/pj/nar_del_pico_azul.md | ESDLA/04/pj/nar_del_pico_azul.jpg | ESDLA/04/material_pj.pdf
+ESDLA/04 Archet | Faelwen de los Puertos | Elfa de Lindon | ESDLA/04/pj/faelwen_de_los_puertos.md | ESDLA/04/pj/faelwen_de_los_puertos.jpg | ESDLA/04/material_pj.pdf
+ESDLA/04 Archet | Osric Thornhedge | Hombre de Archet | ESDLA/04/pj/osric_thornhedge.md | ESDLA/04/pj/osric_thornhedge.jpg | ESDLA/04/material_pj.pdf

@@ -3,9 +3,9 @@
 # Separador: |
 # Líneas que empiezan con # se ignoran
 
-ESDLA/04 Archet | Grith Cabezacuervo | Dunlendino (jefe) | ESDLA/jefes/grith.md | ESDLA/jefes/img/grith.jpg |
-ESDLA/04 Archet | Gulhund | Huargo herido | ESDLA/jefes/grith.md | ESDLA/jefes/img/gulhund.jpg |
-ESDLA/04 Archet | Moraig | Dunlendina (teniente) | ESDLA/jefes/grith.md | ESDLA/jefes/img/moraig.jpg |
-ESDLA/04 Archet | Salteadores dunlendinos | Grupo de salteadores | ESDLA/jefes/grith.md | ESDLA/jefes/img/salteadores.jpg |
+ESDLA/04 Archet | Grith Cabezacuervo | Dunlendino (jefe) | ESDLA/jefes/grith_cabezacuervo.md | ESDLA/jefes/img/grith.jpg |
+ESDLA/04 Archet | Gulhund | Huargo herido | ESDLA/jefes/gulhund.md | ESDLA/jefes/img/gulhund.jpg |
+ESDLA/04 Archet | Moraig | Dunlendina (teniente) | ESDLA/jefes/moraig.md | ESDLA/jefes/img/moraig.jpg |
+ESDLA/04 Archet | Salteadores dunlendinos | Grupo de salteadores | ESDLA/jefes/salteadores.md | ESDLA/jefes/img/salteadores.jpg |
 ESDLA/02 Alkarost | Padre Edrain | Sacerdote | ESDLA/02/el_silencio_de_la_campana_de_alkarost.md | |
 ESDLA/03 Roble Silente | Anciano del Roble | Espíritu / guía | ESDLA/03/la_cancion_del_roble_silente.md | |
