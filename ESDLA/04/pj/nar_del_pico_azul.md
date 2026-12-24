@@ -3,7 +3,19 @@
 **Enano de las Ered Luin** · **Clase:** Guerrero 1 · **Nivel:** 1 · **Edad:** 94 años  
 **Trasfondo:** Artesano / Gremio de mercaderes
 
-## Atributos
+## Narrativa
+
+Nár viaja con herramientas, cerraduras y un cuaderno de cuentas. Una rueda de su carreta se partió a media legua de Archet y, mientras espera una pieza, escucha hablar de un metal que brilla como luna. La idea le parece poco seria hasta que alguien menciona runas.
+
+**Carácter:** terco, hospitalario y orgulloso de su oficio. Cuenta historias de minas cuando la cerveza está buena.
+
+**Aptitudes destacadas:** evaluar metales y piedras, reparar lo que se rompe, resistir el cansancio, ver en la penumbra y recordar un trato al detalle.
+
+**Equipo:** hacha de viaje, martillo de forja, juego de limas y ganzúas, cuaderno de cuentas, frasco de aceite, cuerda, 12 monedas de plata y 3 de oro.
+
+**Lazo con la aventura:** si la piedra es obra élfica antigua, Nár quiere verla con sus propios ojos antes de que un extraño se la lleve.
+
+## Estratégica
 
 | Fuerza | Destreza | Constitución | Inteligencia | Sabiduría | Carisma |
 |--------|----------|--------------|--------------|-----------|---------|
@@ -14,20 +26,11 @@
 **Velocidad:** 25 pies  
 **Iniciativa:** +0  
 
-## Competencias
+### Competencias
 
 - **Tiradas de salvación:** Fuerza, Constitución
 - **Habilidades:** Atletismo, Intimidación, Historia, Percepción
 - **Idiomas:** Común, Enano
 - **Estilo de combate:** Defensa
-
-## Rasgos y equipo
-
-**Carácter:** terco, hospitalario y orgulloso de su oficio.  
-**Aptitudes destacadas:** evaluar metales y piedras, reparar lo que se rompe, resistir el cansancio, ver en la penumbra.
-
-**Equipo:** hacha de viaje, martillo de forja, juego de limas y ganzúas, cuaderno de cuentas, frasco de aceite, cuerda, 12 monedas de plata y 3 de oro.
-
-**Lazo con la aventura:** si la piedra es obra élfica antigua, Nár quiere verla con sus propios ojos.
 
 ![Nár del Pico Azul](nar_del_pico_azul.jpg)
