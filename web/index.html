@@ -2,18 +2,15 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3a2c4a">
 <title>Oneshots &amp; Campaigns — Personajes</title>
-<style>
-.card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; background: #faf8fc; overflow: auto; }
-.card h2 { margin-top: 0; }
-.meta { color: #666; font-size: 0.9rem; }
-.summary { margin: 0.5rem 0; line-height: 1.4; }
-.links a { margin-right: 1rem; }
-.portrait { float: right; max-width: 120px; height: auto; border-radius: 6px; margin-left: 1rem; }
-.stats { font-size: 0.85rem; color: #555; margin-top: 0.3rem; }
-</style>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 </head>
 <body>
+
 <h1>Personajes de Oneshots &amp; Campaigns</h1>
 <p>Cada personaje tiene dos versiones generadas desde el mismo Markdown:</p>
 <ul>
@@ -176,4 +173,12 @@
     <a href="md/anciano-del-roble--la_cancion_del_roble_silente.md">Fuente MD</a>
   </div>
 </div>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js');
+  });
+}
+</script>
 </body></html>

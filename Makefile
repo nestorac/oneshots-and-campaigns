@@ -11,19 +11,11 @@
 WEBDIR = web
 STAMP = $(WEBDIR)/.sheets.stamp
 
-all: sheets $(WEBDIR)/style.css
-
-$(WEBDIR)/style.css:
-	@mkdir -p $(WEBDIR)
-	@echo "/* Estilos básicos */" > $(WEBDIR)/style.css
-	@echo "body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }" >> $(WEBDIR)/style.css
-	@echo "h1, h2 { color: #3a2c4a; }" >> $(WEBDIR)/style.css
-	@echo "a { color: #7d4fa0; }" >> $(WEBDIR)/style.css
-	@echo "img.portrait { max-width: 120px; height: auto; border-radius: 4px; }" >> $(WEBDIR)/style.css
+all: sheets
 
 # Stamp file: only regenerates when sources change
 $(STAMP): generate_sheets.py pj.txt pnj.txt
-	@mkdir -p $(WEBDIR)/pdf
+	@mkdir -p $(WEBDIR)
 	python3 generate_sheets.py --all $(WEBDIR)
 	@touch $(STAMP)
 
@@ -38,7 +30,7 @@ pnj: generate_sheets.py pnj.txt
 	python3 generate_sheets.py pnj.txt $(WEBDIR)
 
 clean:
-	rm -f $(WEBDIR)/index.html $(WEBDIR)/style.css $(STAMP)
+	rm -f $(WEBDIR)/index.html $(STAMP)
 	rm -rf $(WEBDIR)/pdf $(WEBDIR)/portraits $(WEBDIR)/md
 
 serve: all
@@ -46,3 +38,4 @@ serve: all
 	cd $(WEBDIR) && python3 -m http.server 8000
 
 # Para Cloudflare Pages: publica el directorio web/
+# El sitio incluye style.css, manifest.json, sw.js e iconos para PWA y diseño responsive.
