@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#3a2c4a"/>
+  <g fill="#d4af37" transform="translate(100,80)">
+    <!-- Quill / pluma estilizada -->
+    <path d="M120 40 C160 20, 200 60, 180 120 C160 180, 100 220, 60 260 L40 280 L80 240 C120 180, 140 120, 120 40 Z"/>
+    <path d="M160 100 C200 80, 240 140, 200 200 L140 160 Z"/>
+    <!-- Espada simple -->
+    <rect x="220" y="40" width="20" height="280" rx="4"/>
+    <rect x="200" y="40" width="60" height="30" rx="4"/>
+    <rect x="215" y="320" width="30" height="40" rx="4"/>
+  </g>
+</svg>
